@@ -1,0 +1,85 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+  // For Supabase, ensure SSL is enabled in connection string:
+  // postgresql://user:pass@host:5432/db?sslmode=require
+}
+
+enum UserRole {
+  USER
+  ADMIN
+}
+
+enum RiskLevel {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+model User {
+  id        String   @id @default(uuid())
+  email     String   @unique
+  password  String
+  name      String
+  role      UserRole @default(USER)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  messages Message[]
+  reports  Report[]
+
+  @@map("users")
+}
+
+model Message {
+  id            String   @id @default(uuid())
+  userId        String
+  content       String
+  toxicityScore Float?
+  riskLevel     RiskLevel?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  analysisResults AnalysisResult[]
+  reports       Report[]
+
+  @@map("messages")
+}
+
+model AnalysisResult {
+  id        String   @id @default(uuid())
+  messageId String
+  attribute String   // e.g., "TOXICITY", "SEVERE_TOXICITY", "THREAT"
+  score     Float
+  createdAt DateTime @default(now())
+
+  message Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
+
+  @@map("analysis_results")
+}
+
+model Report {
+  id          String   @id @default(uuid())
+  messageId   String
+  userId      String?
+  reason      String
+  isAnonymous Boolean  @default(true)
+  isReviewed  Boolean  @default(false)
+  reviewedBy  String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  message Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  user    User?   @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@map("reports")
+}
+
